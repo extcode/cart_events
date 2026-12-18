@@ -1,14 +1,18 @@
 {
   pkgs ? import <nixpkgs> { }
-  ,php81 ? import <phps>
-  ,php85 ? import (fetchTarball "https://github.com/piotrkwiecinski/nixpkgs/archive/1c614d75004b9eb1ecda6ddeb959c4f544403de5.tar.gz") {}
+  ,phps ? import (builtins.fetchTarball "https://github.com/fossar/nix-phps/archive/master.tar.gz")
   ,phpVersion ? "php82"
 }:
 
 let
+  # nixpkgs replaces PHP versions at end of life by an alias which throws,
+  # nix-phps still provides them
+  phpFromNixpkgs = builtins.tryEval (pkgs.${phpVersion} or null);
+  phpsPackages = phps.packages.${builtins.currentSystem};
   phpVersionPkgs =
-    if (phpVersion == "php85") then php85.${phpVersion}
-    else pkgs.${phpVersion};
+    if (phpFromNixpkgs.success && phpFromNixpkgs.value != null) then phpFromNixpkgs.value
+    else if (phpsPackages ? ${phpVersion}) then phpsPackages.${phpVersion}
+    else throw "PHP version ${phpVersion} is provided neither by nixpkgs nor by nix-phps";
   php = phpVersionPkgs.buildEnv {
     extensions = { enabled, all }: enabled ++ (with all; [
       xdebug
